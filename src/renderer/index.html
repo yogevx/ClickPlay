@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src file:; style-src file:; font-src file:; img-src file: data:; media-src file:">
+  <title>ClickPlay</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="icons.js" defer></script>
+  <script src="cue.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <h1>ClickPlay</h1>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn tonal" id="add-files" type="button" data-icon="addFile">Add files</button>
+      <button class="btn tonal" id="add-folder" type="button" data-icon="folder">Add folder</button>
+      <span class="divider" aria-hidden="true"></span>
+      <button class="icon-btn" id="restart" type="button" data-icon="replay"
+              aria-label="Start over from track 1" title="Start over from track 1"></button>
+      <button class="icon-btn" id="clear" type="button" data-icon="clearAll"
+              aria-label="Clear the list" title="Clear the list"></button>
+      <button class="icon-btn" id="open-settings" type="button" data-icon="settings"
+              aria-label="Settings" title="Settings"></button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Now playing">
+      <div class="stage-media" id="stage-media" data-kind="none">
+        <video id="media" preload="auto" playsinline disablepictureinpicture></video>
+        <div class="art" aria-hidden="true">
+          <svg class="art-shape" viewBox="0 0 200 200"><path id="art-path"></path></svg>
+          <span class="art-icon" id="art-icon"></span>
+        </div>
+        <div class="stage-toast" id="stage-toast" aria-hidden="true"></div>
+        <button class="icon-btn fs-btn" id="fullscreen" type="button" data-icon="fullscreen"
+                aria-label="Fullscreen (F)" title="Fullscreen (F)"></button>
+      </div>
+
+      <div class="now">
+        <div class="status" id="status" data-state="empty">
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span id="status-text">Add tracks to start</span>
+        </div>
+        <h2 class="now-title" id="now-title" dir="auto">Nothing cued</h2>
+        <p class="now-sub" id="now-sub"></p>
+      </div>
+
+      <div class="progress" id="progress">
+        <div class="wave-wrap">
+          <svg class="wave" id="wave" aria-hidden="true">
+            <defs><clipPath id="wave-clip"><rect id="wave-clip-rect" x="0" y="0" width="0" height="24"></rect></clipPath></defs>
+            <g clip-path="url(#wave-clip)"><g class="wave-move"><path class="wave-active" id="wave-active"></path></g></g>
+            <line class="wave-track" id="wave-track" y1="12" y2="12"></line>
+            <circle class="wave-stop" id="wave-stop" cy="12" r="2.5"></circle>
+          </svg>
+          <input type="range" id="seek" min="0" max="1000" step="1" value="0" aria-label="Position" disabled>
+        </div>
+        <div class="times"><span id="elapsed">0:00</span><span id="remaining">0:00</span></div>
+      </div>
+
+      <div class="controls">
+        <div class="button-group" role="group" aria-label="Playback">
+          <button class="gbtn side" id="prev" type="button" data-icon="prev"
+                  aria-label="Back: restart or cue the previous track" title="Back (Page Up / ←)"></button>
+          <button class="gbtn go" id="go" type="button" aria-label="Play" title="Play / pause (Page Down / →)"></button>
+          <button class="gbtn side" id="next" type="button" data-icon="next"
+                  aria-label="Cue the next track" title="Cue the next track"></button>
+        </div>
+        <div class="volume">
+          <button class="icon-btn" id="mute" type="button" data-icon="volume" aria-label="Mute" title="Mute"></button>
+          <input type="range" id="volume" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+        </div>
+      </div>
+
+      <div class="clicker" id="clicker">
+        <span class="clicker-icon" data-icon="remote" aria-hidden="true"></span>
+        <span id="clicker-text">Clicker: <kbd>Page Down</kbd> <kbd>→</kbd> play / pause · <kbd>Page Up</kbd> <kbd>←</kbd> back</span>
+      </div>
+    </section>
+
+    <section class="playlist" aria-labelledby="pl-title">
+      <header class="pl-head">
+        <h2 id="pl-title">Playlist</h2>
+        <span class="pl-count" id="pl-count"></span>
+      </header>
+      <ol class="tracks" id="tracks"></ol>
+      <div class="empty" id="empty">
+        <div class="empty-shape" aria-hidden="true"><span data-icon="queue"></span></div>
+        <p class="empty-title">Drop music or videos here</p>
+        <p class="empty-sub">Files or whole folders. Each track pauses when it ends, and one click plays the next.</p>
+        <div class="empty-actions">
+          <button class="btn filled" id="empty-files" type="button" data-icon="addFile">Add files</button>
+          <button class="btn outlined" id="empty-folder" type="button" data-icon="folder">Add folder</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="drop-overlay" id="drop-overlay" aria-hidden="true">
+    <div class="drop-card"><span data-icon="queue"></span>Drop to add to the playlist</div>
+  </div>
+
+  <dialog class="settings" id="settings" aria-labelledby="settings-title">
+    <form method="dialog">
+      <h2 id="settings-title">Settings</h2>
+
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title">Pause after every track</span>
+          <span class="row-sub">When a track ends, wait for a click before the next one.</span>
+        </span>
+        <input type="checkbox" role="switch" class="switch" id="set-autopause">
+      </label>
+
+      <fieldset class="row stacked">
+        <legend class="row-title">Fade when pausing</legend>
+        <div class="segmented" id="set-fade">
+          <label><input type="radio" name="fade" value="0"><span>Off</span></label>
+          <label><input type="radio" name="fade" value="300"><span>Quick</span></label>
+          <label><input type="radio" name="fade" value="1200"><span>Smooth</span></label>
+        </div>
+      </fieldset>
+
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title">Clicker works in the background</span>
+          <span class="row-sub" id="bg-sub">When another window is in front, ClickPlay still answers your clicker.
+            Other apps don't get those two keys while it does.</span>
+        </span>
+        <input type="checkbox" role="switch" class="switch" id="set-background">
+      </label>
+
+      <fieldset class="row stacked">
+        <legend class="row-title">Theme</legend>
+        <div class="segmented" id="set-theme">
+          <label><input type="radio" name="theme" value="system"><span>System</span></label>
+          <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+          <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        </div>
+      </fieldset>
+
+      <div class="keys">
+        <p class="row-title">Keys</p>
+        <dl>
+          <dt>Play / pause / next</dt><dd><kbd>Page Down</kbd> <kbd>→</kbd> <kbd>↓</kbd> <kbd>Space</kbd></dd>
+          <dt>Back</dt><dd><kbd>Page Up</kbd> <kbd>←</kbd> <kbd>↑</kbd></dd>
+          <dt>Fullscreen video</dt><dd><kbd>F</kbd>, <kbd>Esc</kbd> to leave</dd>
+          <dt>Add files / folder</dt><dd><kbd>Ctrl</kbd>+<kbd>O</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></dd>
+        </dl>
+      </div>
+
+      <div class="dialog-actions">
+        <button class="btn filled" value="close">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="snackbar" id="snackbar" role="status" aria-live="polite">
+    <span id="snackbar-text"></span>
+    <button class="btn text" id="snackbar-action" type="button" hidden></button>
+  </div>
+</body>
+</html>

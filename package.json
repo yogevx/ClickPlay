@@ -1,0 +1,69 @@
+{
+  "name": "clickplay",
+  "productName": "ClickPlay",
+  "version": "1.0.0",
+  "description": "A media player you drive with a presentation clicker: every track pauses when it ends, one click plays the next.",
+  "main": "src/main.js",
+  "author": "YH Mobile",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/cue.test.js && node test/e2e.mjs",
+    "test:unit": "node --test test/cue.test.js",
+    "test:e2e": "node test/e2e.mjs",
+    "media": "sh scripts/make-test-media.sh",
+    "dist:win": "electron-builder --win --x64",
+    "dist:mac": "electron-builder --mac --dir",
+    "dist:win:zip": "electron-builder --win zip --x64"
+  },
+  "build": {
+    "appId": "com.yhmobile.clickplay",
+    "productName": "ClickPlay",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "ClickPlay-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "ClickPlay-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "ClickPlay-${version}-portable.${ext}"
+    },
+    "mac": {
+      "target": "dir",
+      "icon": "build/icon.png"
+    }
+  },
+  "devDependencies": {
+    "@fontsource-variable/roboto-flex": "^5.3.2",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.65.2"
+  }
+}

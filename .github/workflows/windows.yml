@@ -1,0 +1,62 @@
+# Tests ClickPlay on a real Windows machine and builds the installer and the portable .exe.
+# Run it from the Actions tab (or `gh workflow run windows.yml`), or push a v* tag to also
+# publish a GitHub release with both files.
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install ffmpeg (for the test media)
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Make test media
+        shell: bash
+        run: npm run media
+
+      - name: Unit and end-to-end tests
+        run: npm test
+
+      - name: Build installer and portable exe
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClickPlay-windows
+          path: |
+            dist/*.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-screenshots
+          path: test/output/*.png
+          if-no-files-found: ignore
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "ClickPlay ${GITHUB_REF_NAME#v}" --generate-notes
