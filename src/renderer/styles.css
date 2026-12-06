@@ -420,7 +420,7 @@ kbd {
 
 .controls { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
 
-.button-group { display: flex; gap: 6px; width: min(100%, 400px); height: 80px; }
+.button-group { display: flex; gap: 6px; flex: 1 1 300px; max-width: 400px; height: 80px; }
 .gbtn {
   position: relative;
   flex: 1 1 0;
@@ -451,7 +451,7 @@ kbd {
 .gbtn.go.pulse { animation: pulse 420ms var(--spring-fast); }
 @keyframes pulse { 40% { flex-grow: 2.3; border-radius: var(--r-l); } }
 
-.volume { display: flex; align-items: center; gap: 4px; flex: 1 1 160px; max-width: 260px; margin-inline-start: auto; }
+.volume { display: flex; align-items: center; gap: 4px; flex: 0 1 240px; min-width: 150px; margin-inline-start: auto; }
 .volume input { flex: 1; min-width: 80px; }
 
 input[type='range']:not(#seek) {
@@ -528,17 +528,18 @@ input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
   position: relative;
   display: flex;
   align-items: center;
+  --track-bg: var(--surface-lowest);
   border-radius: var(--r-xs);
-  background: var(--surface-lowest);
+  background: var(--track-bg);
   transition: border-radius var(--spring-default-ms) var(--spring-default), background-color 250ms var(--effects), opacity 200ms;
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
 }
 .track:first-child { border-start-start-radius: var(--r-l); border-start-end-radius: var(--r-l); }
 .track:last-child { border-end-start-radius: var(--r-l); border-end-end-radius: var(--r-l); }
-.track.is-loaded { border-radius: var(--r-l); background: var(--primary-container); color: var(--on-primary-container); }
-.track.is-loaded[data-state='playing'] { background: var(--primary); color: var(--on-primary); }
-.track.is-loaded[data-state='paused'] { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.track.is-loaded { border-radius: var(--r-l); --track-bg: var(--primary-container); color: var(--on-primary-container); }
+.track.is-loaded[data-state='playing'] { --track-bg: var(--primary); color: var(--on-primary); }
+.track.is-loaded[data-state='paused'] { --track-bg: var(--tertiary-container); color: var(--on-tertiary-container); }
 .track.dragging { opacity: 0.4; }
 .track.drop-before { box-shadow: 0 -3px 0 0 var(--primary); }
 .track.drop-after { box-shadow: 0 3px 0 0 var(--primary); }
@@ -550,7 +551,7 @@ input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px 8px 10px 12px;
+  padding: 10px 14px 10px 12px;
   border: 0;
   background: transparent;
   color: inherit;
@@ -586,7 +587,7 @@ input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
 .track.is-loaded[data-state='paused'] .track-avatar { background: var(--on-tertiary-container); color: var(--tertiary-container); }
 .track-text { min-width: 0; flex: 1; display: grid; }
 .track-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.track-meta { font-size: 12.5px; opacity: 0.78; font-variant-numeric: tabular-nums; }
+.track-meta { font-size: 12.5px; opacity: 0.78; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .track.played:not(.is-loaded) .track-name { color: var(--on-surface-variant); font-weight: 500; }
 
 .badge {
@@ -608,8 +609,23 @@ input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
 .badge.err { background: var(--error-container); color: var(--on-error-container); }
 .badge.now { background: color-mix(in srgb, currentColor 16%, transparent); }
 
-.track-tools { display: flex; align-items: center; padding-inline-end: 6px; gap: 0; opacity: 0; transition: opacity 150ms; }
-.track:hover .track-tools, .track:focus-within .track-tools { opacity: 1; }
+/* Remove / reorder appear over the row's end on hover, so they take no room from the name. */
+.track-tools {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  padding-inline: 28px 6px;
+  border-radius: inherit;
+  background: linear-gradient(to right, transparent, var(--track-bg) 24px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+.track:hover .track-tools, .track:focus-within .track-tools { opacity: 1; pointer-events: auto; }
+/* match the row's hover state layer (currentColor at 8%) */
+.track:hover .track-tools { background: linear-gradient(to right, transparent, color-mix(in srgb, currentColor 8%, var(--track-bg)) 24px); }
 .track-tools .icon-btn { width: 36px; height: 36px; color: inherit; }
 .track-tools .icon-btn .icon { width: 20px; height: 20px; }
 .drag-handle { cursor: grab; }
