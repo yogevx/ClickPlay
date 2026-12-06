@@ -13,9 +13,9 @@
     "test:unit": "node --test test/cue.test.js",
     "test:e2e": "node test/e2e.mjs",
     "media": "sh scripts/make-test-media.sh",
-    "dist:win": "electron-builder --win --x64",
-    "dist:mac": "electron-builder --mac --dir",
-    "dist:win:zip": "electron-builder --win zip --x64"
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --dir --publish never",
+    "dist:win:zip": "electron-builder --win zip --x64 --publish never"
   },
   "build": {
     "appId": "com.yhmobile.clickplay",
