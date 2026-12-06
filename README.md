@@ -7,7 +7,7 @@
 **A media player for Windows that you run from a presentation clicker.**
 
 Each track pauses when it ends, and one click plays the next. A click while a track plays pauses it,
-and the next click carries on from the same spot.
+and the next click carries on from the same spot. Need a song lower or higher? Change its key live.
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-5F43D8)](LICENSE)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20and%2011-5F43D8)](#requirements)
@@ -15,7 +15,7 @@ and the next click carries on from the same spot.
 [![Any clicker](https://img.shields.io/badge/clicker-any%20that%20sends%20Page%20Down-5F43D8)](#the-clicker)
 [![No account](https://img.shields.io/badge/account-not%20needed-9A4058)](#privacy)
 
-<img src="docs/demo.gif" width="800" alt="ClickPlay: a click plays a song, a click pauses it, the song ends and waits, one click plays the next, then a video and the dark theme" />
+<img src="docs/demo.gif" width="800" alt="ClickPlay: a click plays a song, a click pauses it, the song ends and waits, one click plays the next and its key goes up 2 steps, then a video and the dark theme" />
 
 </div>
 
@@ -32,6 +32,9 @@ need a mouse. ClickPlay is built for the person holding the clicker:
 - **Any clicker.** Presentation clickers send Page Down / Page Up or the arrow keys, and both work.
   The player shows the key your clicker just sent, and a clicker that sends two presses per click
   still counts as one.
+- **Change the key live.** Like a karaoke key controller: up to 5 steps down or up, while the song
+  plays, and it keeps its speed. Each song remembers its own key, so a singer's songs are ready
+  before the show.
 - **Audio and video in one list.** Add files or whole folders, or drop them on the window. Videos
   play in the window, or fullscreen with **F**.
 - **Made for the moment.** The screen doesn't sleep while a playlist is loaded, the playlist is
@@ -44,7 +47,7 @@ need a mouse. ClickPlay is built for the person holding the clicker:
 <img src="docs/screens/playing-light.png" width="400" alt="A song playing, with the wavy progress bar and the next track marked Up next" />&nbsp;
 <img src="docs/screens/video-light.png" width="400" alt="A video playing in the window" />
 <br/><br/>
-<img src="docs/screens/playing-dark.png" width="400" alt="Dark theme" />&nbsp;
+<img src="docs/screens/playing-dark.png" width="400" alt="Dark theme, with this song 2 steps down" />&nbsp;
 <img src="docs/screens/settings-dark.png" width="400" alt="Settings" />
 </div>
 
@@ -81,12 +84,29 @@ stateDiagram-v2
 |---|---|
 | **Page Down**, **→**, **↓**, **Space** | Ready: play. Playing: pause. Paused: resume. |
 | **Page Up**, **←**, **↑** | Back: the start of this track, or the previous one. |
+| **-**, **=**, **0** | Key down, key up, back to the original key |
 | **F**, **Esc** | Fullscreen video, and back |
 | **Ctrl+O**, **Ctrl+Shift+O** | Add files, add a folder |
 
 ClickPlay answers the clicker while its window is in front. With **Clicker works in the
 background** on, it also answers when another window is in front, for the two keys your clicker
 last sent.
+
+### The key
+
+The **Key** panel under the player moves the song up to 5 steps (semitones) down or up, like a
+karaoke key controller. **Down** and **Up** move it one step, **Reset** goes back to the original
+key, and you can also click a number from -5 to 5. The change is heard at once, while the song
+plays, and the song keeps its speed.
+
+- **Each song keeps its own key.** The list shows it, for example **Key -2**, and the song starts
+  in that key every time it plays. The next song starts in its own key, so you never have to reset
+  between songs.
+- **To prepare before the show,** click a song in the list, set its key, and move on to the next.
+  The keys are kept when ClickPlay closes.
+- **Videos change key too**, and stay in sync with the picture.
+- At the original key the sound isn't processed at all. 1 to 3 steps sound natural; at 4 or 5,
+  voices start to sound noticeably higher or deeper, as with any key controller.
 
 ## Requirements
 
@@ -132,8 +152,10 @@ goes on.
 
 ## Status
 
-Version 1.1 is the first public release. Every build is tested end to end on Windows and macOS:
-the tests launch the real app, play real audio and video, and press the clicker's keys. If your
+Version 1.2 adds the key control. Every build is tested end to end on Windows and macOS: the
+tests launch the real app, play real audio and video, press the clicker's keys, and listen to the
+app's own output to check that a 440 Hz tone comes out at 587 Hz 5 steps up and 330 Hz 5 steps
+down, at the same speed. If your
 clicker doesn't work with ClickPlay, please open an issue with its model and the key ClickPlay
 shows at the bottom of the player.
 
@@ -151,13 +173,16 @@ npm test             # unit tests and the end-to-end test
 The Windows installer and portable `.exe` are built by GitHub Actions
 ([`windows.yml`](.github/workflows/windows.yml)), which runs the tests on Windows first. Push a
 `v*` tag with its notes in `release-notes/<tag>.md` to publish a release. On a Mac,
-`npm run dist:win:zip` builds a zip of the Windows app.
+`npm run dist:win:zip` builds a zip of the Windows app. SoundTouch's processor is copied into
+`src/renderer/vendor` by `npm run vendor`, after updating `@soundtouchjs/audio-worklet`.
 
 ## Built with
 
 - [Electron](https://www.electronjs.org/) (MIT), whose Chromium media engine plays the same files
   on Windows and macOS
 - [electron-builder](https://www.electron.build/) (MIT) for the installer and the portable `.exe`
+- [SoundTouchJS](https://github.com/cutterbl/SoundTouchJS) (MPL-2.0) for the key change, in an
+  AudioWorklet
 - [Roboto Flex](https://fonts.google.com/specimen/Roboto+Flex) (OFL-1.1) and Material Symbols
   (Apache-2.0)
 - [Playwright](https://playwright.dev/) (Apache-2.0) for the end-to-end test

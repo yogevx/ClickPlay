@@ -7,6 +7,9 @@
  *   BACK (clicker back): more than 3 s into a track -> back to its start; otherwise the previous
  *   track. Either way it ends up ready, never playing.
  *
+ * Each track also keeps a key (semitones, -5 to 5, like a karaoke key controller). The media
+ * adapter applies it when the track loads; setKey() changes it, live if the track is playing.
+ *
  * `media` is an adapter: load(item), play(), pause(), resume(), unload(), and a `time` getter.
  * Loaded as a classic script in the renderer (window.CueController) and required by the unit tests.
  */
@@ -14,6 +17,7 @@
   'use strict';
 
   const BACK_RESTART_SECONDS = 3;
+  const KEY_RANGE = 5; // semitones each way
 
   class CueController {
     constructor(media, { autoPause = true } = {}) {
@@ -205,6 +209,17 @@
       this.autoPause = !!on;
     }
 
+    /** Set a track's key in semitones, clamped to -5..5. Emits 'key' with the track. */
+    setKey(id, key) {
+      const item = this.get(id);
+      if (!item) return false;
+      const k = Math.max(-KEY_RANGE, Math.min(KEY_RANGE, Math.round(Number(key)) || 0));
+      if ((item.key || 0) === k) return false;
+      item.key = k;
+      this.emit('key', item);
+      return true;
+    }
+
     // ---- media events --------------------------------------------------------------------
 
     ended() {
@@ -244,8 +259,8 @@
 
     snapshot() {
       return {
-        items: this.items.map(({ id, path, url, name, ext, kind, duration, played }) => ({
-          id, path, url, name, ext, kind, duration, played: !!played,
+        items: this.items.map(({ id, path, url, name, ext, kind, duration, played, key }) => ({
+          id, path, url, name, ext, kind, duration, played: !!played, key: key || 0,
         })),
         loadedId: this.state === 'end' ? null : this.loadedId,
       };
@@ -302,6 +317,7 @@
   }
 
   CueController.BACK_RESTART_SECONDS = BACK_RESTART_SECONDS;
+  CueController.KEY_RANGE = KEY_RANGE;
 
   if (typeof module !== 'undefined' && module.exports) module.exports = CueController;
   else root.CueController = CueController;

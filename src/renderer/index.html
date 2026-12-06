@@ -82,6 +82,26 @@
         </div>
       </div>
 
+      <div class="keybar" id="keybar" data-key="0">
+        <div class="key-label">
+          <span class="key-title">Key</span>
+          <span class="key-value" id="key-value">Original key</span>
+        </div>
+        <div class="key-scale">
+          <div class="key-marks" id="key-marks" aria-hidden="true"></div>
+          <input type="range" id="key" min="-5" max="5" step="1" value="0" aria-label="Key"
+                 aria-valuetext="Original key" disabled>
+        </div>
+        <div class="button-group key-group" role="group" aria-label="Change the key">
+          <button class="gbtn side" id="key-down" type="button" aria-label="Key down one step"
+                  title="Key down one step (-)" disabled>Down</button>
+          <button class="gbtn mid" id="key-reset" type="button" aria-label="Back to the original key"
+                  title="Back to the original key (0)" disabled>Reset</button>
+          <button class="gbtn side" id="key-up" type="button" aria-label="Key up one step"
+                  title="Key up one step (=)" disabled>Up</button>
+        </div>
+      </div>
+
       <div class="clicker" id="clicker">
         <span class="clicker-icon" data-icon="remote" aria-hidden="true"></span>
         <span id="clicker-text">Clicker: <kbd>Page Down</kbd> <kbd>→</kbd> play / pause · <kbd>Page Up</kbd> <kbd>←</kbd> back</span>
@@ -171,6 +191,7 @@
         <dl>
           <dt>Play / pause / next</dt><dd><kbd>Page Down</kbd> <kbd>→</kbd> <kbd>↓</kbd> <kbd>Space</kbd></dd>
           <dt>Back</dt><dd><kbd>Page Up</kbd> <kbd>←</kbd> <kbd>↑</kbd></dd>
+          <dt>Key down / up</dt><dd><kbd>-</kbd> <kbd>=</kbd>, <kbd>0</kbd> for the original key</dd>
           <dt>Fullscreen video</dt><dd><kbd>F</kbd>, <kbd>Esc</kbd> to leave</dd>
           <dt>Add files / folder</dt><dd><kbd>Ctrl</kbd>+<kbd>O</kbd> · <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd></dd>
         </dl>

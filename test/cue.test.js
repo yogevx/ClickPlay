@@ -215,3 +215,35 @@ test('snapshot and restore keep the list and the cued track', () => {
   assert.equal(c2.loadedId, 'b');
   assert.equal(c2.items.length, 3);
 });
+
+test('each track keeps its own key, clamped to 5 steps each way', () => {
+  const { c } = setup();
+  const keys = [];
+  c.subscribe((reason, item) => { if (reason === 'key') keys.push(`${item.id}:${item.key}`); });
+  assert.equal(c.setKey('a', 2), true);
+  assert.equal(c.setKey('a', 2), false, 'no change, no event');
+  c.setKey('b', -9);
+  c.setKey('c', 7.6);
+  assert.deepEqual(keys, ['a:2', 'b:-5', 'c:5']);
+  assert.equal(c.setKey('missing', 1), false);
+  c.go();
+  c.setKey('a', -3); // live, while it plays
+  assert.equal(c.state, 'playing');
+  assert.equal(c.get('a').key, -3);
+});
+
+test('a track loads with its key, and snapshot and restore keep it', () => {
+  const { c, media } = setup();
+  const seen = [];
+  media.load = ((load) => (item) => { seen.push(item.key || 0); load(item); })(media.load);
+  c.setKey('b', 4);
+  c.next();
+  assert.equal(c.loadedId, 'b');
+  assert.deepEqual(seen, [4]);
+  const snap = JSON.parse(JSON.stringify(c.snapshot()));
+  assert.deepEqual(snap.items.map((i) => i.key), [0, 4, 0]);
+  const c2 = new CueController(fakeMedia());
+  c2.restore(snap);
+  assert.equal(c2.get('b').key, 4);
+  assert.equal(CueController.KEY_RANGE, 5);
+});

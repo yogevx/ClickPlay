@@ -256,7 +256,7 @@ kbd {
   border-radius: var(--r-xl);
   padding: 16px 24px 16px;
   display: grid;
-  grid-template-rows: minmax(120px, 1fr) auto auto auto auto;
+  grid-template-rows: minmax(120px, 1fr) auto auto auto auto auto;
   gap: 14px;
   min-height: 0;
   container-type: inline-size;
@@ -471,18 +471,18 @@ kbd {
 .volume { display: flex; align-items: center; gap: 4px; flex: 0 1 240px; min-width: 150px; margin-inline-start: auto; }
 .volume input { flex: 1; min-width: 80px; }
 
-input[type='range']:not(#seek) {
+input[type='range']:not(#seek, #key) {
   appearance: none;
   height: 24px;
   background: transparent;
   cursor: pointer;
 }
-input[type='range']:not(#seek)::-webkit-slider-runnable-track {
+input[type='range']:not(#seek, #key)::-webkit-slider-runnable-track {
   height: 16px;
   border-radius: var(--r-full);
   background: linear-gradient(to right, var(--primary) 0 var(--fill, 100%), var(--secondary-container) var(--fill, 100%) 100%);
 }
-input[type='range']:not(#seek)::-webkit-slider-thumb {
+input[type='range']:not(#seek, #key)::-webkit-slider-thumb {
   appearance: none;
   width: 4px;
   height: 32px;
@@ -492,7 +492,109 @@ input[type='range']:not(#seek)::-webkit-slider-thumb {
   box-shadow: 0 0 0 4px var(--surface-container);
   transition: width 200ms var(--spring-fast);
 }
-input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
+input[type='range']:not(#seek, #key):active::-webkit-slider-thumb { width: 2px; }
+
+/* ---- key control: Down / Reset / Up and 11 marks, after a hardware karaoke key controller ---- */
+
+.keybar {
+  --mark: 30px; /* one mark's width, and the hidden slider thumb's, so a click lands on the mark under it */
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  padding: 8px 8px 8px 18px;
+  border-radius: var(--r-xl);
+  background: var(--surface-low);
+  transition: background-color 250ms var(--effects);
+}
+.keybar:not([data-key='0']):not(.off) {
+  background: light-dark(
+    color-mix(in srgb, var(--primary-container) 55%, var(--surface-low)),
+    color-mix(in srgb, var(--primary-container) 28%, var(--surface-low)));
+}
+
+.key-label { display: grid; flex: 0 0 auto; min-width: 104px; }
+.key-title {
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.key-value { font-size: 15px; font-weight: 650; white-space: nowrap; }
+.keybar:not([data-key='0']):not(.off) .key-value { color: var(--primary); }
+.keybar.off .key-value { color: var(--on-surface-variant); font-weight: 500; }
+
+.key-scale { position: relative; flex: 1 1 280px; min-width: 240px; max-width: 460px; }
+.key-marks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+.key-mark { width: var(--mark); display: grid; justify-items: center; gap: 5px; transition: color 200ms var(--effects); }
+.key-mark i {
+  width: 20px;
+  height: 8px;
+  border-radius: var(--r-full);
+  background: var(--outline-variant);
+  transition:
+    width var(--spring-fast-ms) var(--spring-fast),
+    height var(--spring-fast-ms) var(--spring-fast),
+    background-color 200ms var(--effects),
+    box-shadow 200ms var(--effects);
+}
+.key-mark[data-k='0'] i { width: 24px; }
+.key-mark.fill i { background: color-mix(in srgb, var(--primary) 40%, var(--outline-variant)); }
+.key-mark.on { color: var(--primary); font-weight: 800; }
+.key-mark.on i {
+  width: 28px;
+  height: 10px;
+  background: var(--primary);
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--primary) 55%, transparent);
+}
+.keybar.off .key-mark i { background: var(--outline-variant); box-shadow: none; }
+.keybar.off .key-mark { color: var(--on-surface-variant); font-weight: 600; opacity: 0.6; }
+
+/* The real control is a native range input laid over the marks, so keyboard and screen readers work. */
+#key {
+  position: absolute;
+  inset: -6px 0;
+  width: 100%;
+  height: auto;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+}
+#key::-webkit-slider-runnable-track { height: 100%; }
+#key::-webkit-slider-thumb { appearance: none; width: var(--mark); height: 40px; }
+#key:disabled { cursor: default; }
+.key-scale:has(#key:focus-visible) { outline: 3px solid var(--primary); outline-offset: 4px; border-radius: var(--r-s); }
+
+.key-group { flex: 0 0 auto; width: 228px; height: 48px; margin-inline-start: auto; gap: 4px; }
+.key-group .gbtn { font: inherit; font-size: 15px; font-weight: 650; }
+.key-group .gbtn.mid { border-radius: var(--r-m); }
+
+/* A track with its own key shows it in the list. */
+.key-chip {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 24px;
+  padding-inline: 6px;
+  border-radius: var(--r-full);
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 
 /* ---- clicker hint ---- */
 
@@ -862,7 +964,7 @@ input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
   body { height: auto; min-height: 100%; overflow: visible; grid-template-rows: auto auto; }
   .topbar { position: sticky; top: 0; z-index: 5; background: var(--surface); }
   .layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; min-height: auto; }
-  .stage { grid-template-rows: clamp(180px, 34vh, 380px) auto auto auto auto; min-height: auto; }
+  .stage { grid-template-rows: clamp(180px, 34vh, 380px) auto auto auto auto auto; min-height: auto; }
   .playlist { min-height: 320px; }
   .tracks { overflow: visible; }
   .btn.tonal { padding-inline: 10px; }

@@ -1,7 +1,7 @@
 {
   "name": "clickplay",
   "productName": "ClickPlay",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A media player you drive with a presentation clicker: every track pauses when it ends, one click plays the next.",
   "main": "src/main.js",
   "author": "YH Mobile",
@@ -13,6 +13,7 @@
     "test:unit": "node --test test/cue.test.js test/updates.test.js",
     "test:e2e": "node test/e2e.mjs",
     "media": "sh scripts/make-test-media.sh",
+    "vendor": "node scripts/vendor-soundtouch.mjs",
     "dist:win": "electron-builder --win --x64 --publish never",
     "dist:mac": "electron-builder --mac --dir --publish never",
     "dist:win:zip": "electron-builder --win zip --x64 --publish never"
@@ -62,6 +63,7 @@
   },
   "devDependencies": {
     "@fontsource-variable/roboto-flex": "^5.3.2",
+    "@soundtouchjs/audio-worklet": "2.1.1",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.65.2"

@@ -61,6 +61,10 @@ await page.keyboard.press('PageDown'); // resume
 await waitReady('02 Walk-in music with a longer title'); // the song ends and pauses
 await sleep(1800);
 await page.keyboard.press('ArrowRight'); // next song
+await sleep(700);
+await page.keyboard.press('='); // the key, 2 steps up, live
+await sleep(500);
+await page.keyboard.press('=');
 await waitReady('03 Intro video');
 await sleep(1200);
 await page.keyboard.press('PageDown'); // the video
@@ -75,7 +79,12 @@ await sleep(900);
 await page.screenshot({ path: path.join(screens, 'settings-dark.png') });
 await page.locator('#settings .dialog-actions .btn').click();
 await sleep(500);
+await page.keyboard.press('-'); // this one 2 steps down
+await sleep(400);
+await page.keyboard.press('-');
+await sleep(400);
 await page.keyboard.press('PageDown');
+await page.evaluate(() => document.activeElement && document.activeElement.blur()); // no focus ring on the gear
 await sleep(1400);
 await page.screenshot({ path: path.join(screens, 'playing-dark.png') });
 await sleep(800);

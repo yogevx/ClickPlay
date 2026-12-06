@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 out=test/media
 rm -rf "$out"
-mkdir -p "$out/show" "$out/extra"
+mkdir -p "$out/show" "$out/extra" "$out/tone"
 
 tone() { # seconds freq file
   ffmpeg -loglevel error -y -f lavfi -i "sine=frequency=$2:duration=$1" -af "afade=t=in:d=0.2,afade=t=out:st=$(awk "BEGIN{print $1-0.3}"):d=0.3" "$3"
@@ -20,5 +20,8 @@ tone 2 880 "$out/show/05 Closing.wav"
 
 tone 2 500 "$out/extra/Encore.ogg"
 printf 'this is not audio' > "$out/extra/Broken file.mp3"
+
+# A steady A (440 Hz) long enough to measure the key change: 5 steps up is 587 Hz, 5 down 330 Hz.
+tone 14 440 "$out/tone/A440.wav"
 
 echo "Test media in $out"

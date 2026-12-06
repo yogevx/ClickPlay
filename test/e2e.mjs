@@ -259,6 +259,118 @@ async function run() {
   await waitFor(page, () => document.getElementById('snackbar-text').textContent.includes('latest version'));
   ok('with nothing newer out, it says you have the latest version');
 
+  // Key control: a steady 440 Hz tone, heard through the app's own audio output.
+  await app.close();
+  app = await launch([
+    path.join(mediaDir, 'tone', 'A440.wav'),
+    path.join(mediaDir, 'extra', 'Encore.ogg'),
+    path.join(mediaDir, 'show', '03 Intro video.mp4'),
+  ]);
+  page = await app.firstWindow();
+  await waitFor(page, () => window.__clickplay && window.__clickplay.cue.items.length === 3
+    && window.__clickplay.pitch.ready && window.__clickplay.cue.loaded.name === 'A440');
+  const key = () => page.evaluate(() => ({
+    item: window.__clickplay.cue.loaded && window.__clickplay.cue.loaded.key || 0,
+    engine: window.__clickplay.pitch.key,
+    text: document.getElementById('key-value').textContent,
+    lit: document.querySelector('.key-mark.on').textContent,
+  }));
+  const listen = () => page.evaluate(async () => {
+    const { pitch } = window.__clickplay;
+    const an = pitch.ctx.createAnalyser();
+    an.fftSize = 32768;
+    an.smoothingTimeConstant = 0;
+    pitch.out.connect(an);
+    await new Promise((r) => setTimeout(r, 900));
+    const f = new Float32Array(an.frequencyBinCount);
+    an.getFloatFrequencyData(f);
+    const t = new Float32Array(an.fftSize);
+    an.getFloatTimeDomainData(t);
+    pitch.out.disconnect(an);
+    let b = 1;
+    for (let i = 2; i < f.length - 1; i++) if (f[i] > f[b]) b = i;
+    const p = (0.5 * (f[b - 1] - f[b + 1])) / (f[b - 1] - 2 * f[b] + f[b + 1]);
+    return { hz: ((b + p) * pitch.ctx.sampleRate) / an.fftSize, rms: Math.sqrt(t.reduce((s, v) => s + v * v, 0) / t.length) };
+  });
+  const near = (hz, want) => assert.ok(Math.abs(hz - want) / want < 0.01, `heard ${hz.toFixed(1)} Hz, wanted ${want} Hz`);
+
+  let k = await key();
+  assert.deepEqual([k.item, k.text, k.lit], [0, 'Original key', '0']);
+  await press(page, 'PageDown');
+  await sleep(500);
+  let heard = await listen();
+  near(heard.hz, 440);
+  ok(`the key starts at the original key, and the tone plays at ${heard.hz.toFixed(1)} Hz`);
+
+  for (let i = 0; i < 6; i++) { await page.keyboard.press('='); await sleep(120); }
+  await sleep(300);
+  k = await key();
+  assert.deepEqual([k.item, k.engine, k.text, k.lit], [5, 5, '5 steps up', '5']);
+  assert.ok(await page.locator('#key-up').isDisabled(), 'no higher than 5 steps');
+  heard = await listen();
+  near(heard.hz, 587.3);
+  ok(`= raises the key live, up to 5 steps: ${heard.hz.toFixed(1)} Hz`);
+  await page.screenshot({ path: path.join(shots, '9-key.png') });
+
+  await page.keyboard.press('0');
+  await sleep(300);
+  heard = await listen();
+  near(heard.hz, 440);
+  for (let i = 0; i < 5; i++) await page.locator('#key-down').click();
+  await sleep(300);
+  k = await key();
+  assert.deepEqual([k.item, k.lit], [-5, '-5']);
+  heard = await listen();
+  near(heard.hz, 329.6);
+  ok(`0 goes back to the original key, and the Down button lowers it: ${heard.hz.toFixed(1)} Hz`);
+
+  const clock = () => page.evaluate(() => [window.__clickplay.media.currentTime, performance.now()]);
+  const c0 = await clock();
+  await sleep(2000);
+  const c1 = await clock();
+  const speed = (c1[0] - c0[0]) / ((c1[1] - c0[1]) / 1000);
+  assert.ok(Math.abs(speed - 1) < 0.05, `speed ${speed}`);
+  assert.equal(await page.evaluate(() => window.__clickplay.media.playbackRate), 1);
+  const loud = heard.rms;
+  await page.evaluate(() => { window.__clickplay.media.volume = 0.25; });
+  const quiet = (await listen()).rms;
+  await page.evaluate(() => { window.__clickplay.media.volume = 1; });
+  assert.ok(Math.abs(quiet / loud - 0.25) < 0.05, `volume ratio ${quiet / loud}`);
+  ok(`the song keeps its speed (${speed.toFixed(3)}x), and the volume and fades still apply`);
+
+  await page.locator('#next').click();
+  await waitState(page, 'ready', 'Encore');
+  k = await key();
+  assert.deepEqual([k.item, k.engine, k.text], [0, 0, 'Original key']);
+  assert.equal(await page.locator('.track', { hasText: 'A440' }).locator('.key-chip').textContent(), 'Key -5');
+  await press(page, 'PageUp');
+  await waitState(page, 'ready', 'A440');
+  k = await key();
+  assert.deepEqual([k.item, k.engine, k.text], [-5, -5, '5 steps down']);
+  ok('each track keeps its own key: the next one starts at its own, and the list shows Key -5');
+
+  await sleep(500);
+  await app.close();
+  app = await launch();
+  page = await app.firstWindow();
+  await waitFor(page, () => window.__clickplay && window.__clickplay.cue.items.length === 3 && window.__clickplay.pitch.ready);
+  k = await key();
+  assert.deepEqual([k.item, k.engine], [-5, -5]);
+  ok('the keys are kept when ClickPlay closes and opens again');
+
+  // A video's sound changes key too (its test tone is 660 Hz; 2 steps up is 740.8 Hz).
+  await page.locator('.track', { hasText: '03 Intro video' }).locator('.track-main').click();
+  await waitState(page, 'ready', '03 Intro video');
+  await page.keyboard.press('=');
+  await sleep(150);
+  await page.keyboard.press('=');
+  await sleep(150);
+  await press(page, 'PageDown');
+  heard = await listen();
+  near(heard.hz, 740.8);
+  assert.equal(await page.evaluate(() => window.__clickplay.pitch.kind), 'video');
+  ok(`a video's sound changes key as well: ${heard.hz.toFixed(1)} Hz`);
+
   await app.close();
   github.close();
   fs.rmSync(userData, { recursive: true, force: true });

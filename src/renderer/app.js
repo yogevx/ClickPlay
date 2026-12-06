@@ -53,6 +53,85 @@
     if (api) api.setSettings(settings);
   }
 
+  // ---- key change: like a karaoke key controller, 5 semitones each way --------------------
+  // The <video> element plays into Web Audio. At the original key its sound goes straight out
+  // ("dry"); at any other key it goes through SoundTouch in an AudioWorklet ("wet"), which moves
+  // the pitch and keeps the speed, so videos stay in sync. Switching between the two crossfades.
+  // If Web Audio can't start, the element keeps playing on its own and the key control is off.
+
+  const pitch = {
+    ready: false,
+    failed: false,
+    key: 0,
+    kind: 'audio',
+    ctx: null,
+    node: null, // SoundTouch
+    dry: null,
+    wet: null,
+    out: null, // everything heard passes here (the tests listen to it)
+
+    async init() {
+      try {
+        const ctx = new AudioContext();
+        await ctx.audioWorklet.addModule('vendor/soundtouch-processor.js');
+        const node = new AudioWorkletNode(ctx, 'soundtouch-processor', {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          // Surround soundtracks are mixed down to stereo first, so dialogue in the centre stays.
+          channelCount: 2,
+          channelCountMode: 'explicit',
+          channelInterpretation: 'speakers',
+          processorOptions: { sampleBufferType: 'circular' },
+        });
+        const dry = ctx.createGain();
+        const wet = ctx.createGain();
+        const out = ctx.createGain();
+        wet.gain.value = 0;
+        const source = ctx.createMediaElementSource(el);
+        source.connect(dry).connect(out);
+        source.connect(node).connect(wet).connect(out);
+        out.connect(ctx.destination);
+        Object.assign(this, { ctx, node, dry, wet, out, ready: true });
+        this.tune(this.kind);
+        this.set(this.key, true);
+      } catch (err) {
+        this.failed = true;
+        console.warn('Key change is not available:', err);
+      }
+      scheduleRender();
+    },
+
+    set(key, instant = false) {
+      this.key = key;
+      if (!this.ready) return;
+      const t = this.ctx.currentTime;
+      this.node.parameters.get('pitchSemitones').setValueAtTime(key, t);
+      const shifted = key !== 0;
+      for (const [g, v] of [[this.wet, shifted ? 1 : 0], [this.dry, shifted ? 0 : 1]]) {
+        g.gain.cancelScheduledValues(t);
+        if (instant) g.gain.setValueAtTime(v, t);
+        else g.gain.setTargetAtTime(v, t, 0.015); // about 50 ms
+      }
+    },
+
+    // SoundTouch delays the sound by about 120 ms with its default windows. Videos use its
+    // shorter "speech" windows instead (about 50 ms), so lips stay in sync with the picture;
+    // songs keep the defaults, which sound smoother.
+    tune(kind) {
+      this.kind = kind;
+      if (!this.ready) return;
+      this.node.port.postMessage({
+        type: 'set-stretch-parameters',
+        params: kind === 'video' ? { sequenceMs: 40, seekWindowMs: 15 } : { sequenceMs: 0, seekWindowMs: 0 },
+      });
+    },
+
+    wake() {
+      if (this.ready && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+  };
+
   // ---- media adapter: one <video> plays audio and video, with fades on pause/resume --------
 
   const media = {
@@ -102,6 +181,8 @@
       el.pause();
       this.gain = 1;
       this.apply();
+      pitch.tune(item.kind);
+      pitch.set(item.key || 0, true);
       if (el.dataset.id === item.id && el.getAttribute('src')) {
         el.currentTime = 0;
       } else {
@@ -115,6 +196,7 @@
       this.stopRamp();
       this.gain = 1;
       this.apply();
+      pitch.wake();
       safePlay();
     },
     pause() {
@@ -128,6 +210,7 @@
       if (el.paused) {
         this.gain = settings.fadeMs ? 0 : 1;
         this.apply();
+        pitch.wake();
         safePlay();
       }
       this.ramp(1, settings.fadeMs);
@@ -153,7 +236,7 @@
   }
 
   const cue = new CueController(media, { autoPause: settings.autoPause });
-  window.__clickplay = { cue, media: el }; // for the end-to-end tests
+  window.__clickplay = { cue, media: el, pitch }; // for the end-to-end tests
 
   function onMediaError() {
     if (el.dataset.id && el.dataset.id === cue.loadedId) cue.failed();
@@ -274,6 +357,7 @@
     $('seek').disabled = !item;
 
     renderList(upNext);
+    renderKey();
 
     if (api) api.keepAwake(n > 0);
     if ('mediaSession' in navigator) {
@@ -340,6 +424,14 @@
       text.append(name, meta);
 
       main.append(num, avatar, text);
+
+      if (it.key) {
+        const chip = document.createElement('span');
+        chip.className = 'key-chip';
+        chip.textContent = keyShort(it.key);
+        chip.title = keyText(it.key);
+        main.append(chip);
+      }
 
       const badge = badgeFor(it, loaded, upNext);
       if (badge) main.append(badge);
@@ -482,6 +574,61 @@
     saveSettings();
   });
 
+  // ---- key control: Down / Reset / Up and a row of 11 marks (-5 to 5), like a key controller ----
+
+  const KEY_RANGE = CueController.KEY_RANGE;
+  const KEY_SHORTCUTS = { '-': -1, _: -1, '=': 1, '+': 1 };
+  const keyInput = $('key');
+  const keyShort = (k) => (k ? `Key ${k > 0 ? '+' : ''}${k}` : 'Original key'); // list chip, toasts
+  const keyText = (k) => (k ? `${Math.abs(k)} ${Math.abs(k) === 1 ? 'step' : 'steps'} ${k > 0 ? 'up' : 'down'}` : 'Original key');
+  const currentKey = () => (cue.loaded && cue.loaded.key) || 0;
+
+  const keyMarks = [];
+  for (let k = -KEY_RANGE; k <= KEY_RANGE; k++) {
+    const mark = document.createElement('span');
+    mark.className = 'key-mark';
+    mark.dataset.k = k;
+    mark.append(document.createElement('i'), String(k));
+    keyMarks.push(mark);
+  }
+  $('key-marks').replaceChildren(...keyMarks);
+
+  function renderKey() {
+    const k = currentKey();
+    const on = !!cue.loaded && pitch.ready;
+    const bar = $('keybar');
+    bar.dataset.key = k;
+    bar.classList.toggle('off', !on);
+    $('key-value').textContent = pitch.failed ? 'Not available on this PC' : keyText(k);
+    keyInput.value = k;
+    keyInput.disabled = !on;
+    keyInput.setAttribute('aria-valuetext', keyText(k));
+    for (const mark of keyMarks) {
+      const v = Number(mark.dataset.k);
+      mark.classList.toggle('on', v === k);
+      // The marks between the original key and the current one light up softly, like a centred slider.
+      mark.classList.toggle('fill', v !== k && (k > 0 ? v >= 0 && v < k : v <= 0 && v > k));
+    }
+    $('key-down').disabled = !on || k <= -KEY_RANGE;
+    $('key-up').disabled = !on || k >= KEY_RANGE;
+    $('key-reset').disabled = !on || k === 0;
+  }
+
+  /** Set the loaded track's key. `key` is the keyboard key that asked, for the clicker chip. */
+  function changeKey(next, key) {
+    if (!cue.loaded || !pitch.ready) {
+      if (key) flashClicker(key, pitch.failed ? 'Key change is not available' : 'Nothing cued');
+      return;
+    }
+    cue.setKey(cue.loaded.id, next);
+    if (key) flashClicker(key, keyShort(currentKey()));
+  }
+
+  $('key-down').addEventListener('click', () => changeKey(currentKey() - 1));
+  $('key-up').addEventListener('click', () => changeKey(currentKey() + 1));
+  $('key-reset').addEventListener('click', () => changeKey(0));
+  keyInput.addEventListener('input', () => changeKey(Number(keyInput.value)));
+
   // ---- feedback: stage toast (shows in fullscreen), snackbar, clicker chip ------------------
 
   let stageToastTimer;
@@ -587,7 +734,10 @@
     let action = GO_KEYS.has(k) ? 'go' : BACK_KEYS.has(k) ? 'back' : null;
     if (k === 'Enter' && !(e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement)) action = 'go';
     if (!action) {
-      if (k === 'f' || k === 'F') {
+      if (k in KEY_SHORTCUTS || k === '0') {
+        e.preventDefault();
+        if (!e.repeat) changeKey(k === '0' ? 0 : currentKey() + KEY_SHORTCUTS[k], k);
+      } else if (k === 'f' || k === 'F') {
         e.preventDefault();
         toggleFullscreen();
       } else if (k === 'Escape' && document.fullscreenElement) {
@@ -1000,6 +1150,10 @@
     } else if (reason === 'started') stageToast('Playing');
     else if (reason === 'paused') stageToast('Paused');
     else if (reason === 'resumed') stageToast('Playing');
+    else if (reason === 'key') {
+      if (detail.id === cue.loadedId) pitch.set(detail.key || 0);
+      stageToast(keyShort(detail.key || 0));
+    }
     else if (reason === 'ended') stageToast(detail === 'list' ? 'End of the list' : `Up next: ${cue.loaded ? cue.loaded.name : ''}`);
     else if (reason === 'upnext') {
       const it = cue.get(cue.upNextId);
@@ -1013,6 +1167,7 @@
     saveSettings();
     renderVolume();
     renderClickerHint();
+    pitch.init();
 
     const saved = readJSON('clickplay.session');
     if (saved && Array.isArray(saved.items) && saved.items.length && api) {
