@@ -13,4 +13,8 @@ contextBridge.exposeInMainWorld('clickplay', {
   keepAwake: (on) => ipcRenderer.send('keep-awake', !!on),
   onOpenPaths: (cb) => ipcRenderer.on('open-paths', (_e, paths) => cb(paths)),
   onClicker: (cb) => ipcRenderer.on('clicker', (_e, action, key) => cb(action, key)),
+  appInfo: () => ipcRenderer.invoke('app-info'),
+  checkUpdate: () => ipcRenderer.invoke('update-check'),
+  installUpdate: () => ipcRenderer.invoke('update-install'),
+  onUpdateProgress: (cb) => ipcRenderer.on('update-progress', (_e, f) => cb(f)),
 });

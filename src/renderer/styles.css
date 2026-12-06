@@ -159,6 +159,23 @@ kbd {
 .topbar-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; }
 .divider { width: 1px; height: 24px; background: var(--outline-variant); margin-inline: 4px; }
 
+/* update button: a small badge when a new version is out, a turn while checking */
+#check-update.has-update::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--error);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #check-update.checking .icon { animation: spin 0.9s linear infinite reverse; }
+}
+#check-update.checking { pointer-events: none; color: var(--primary); }
+
 /* ---------------------------------------------------------------------------------------- */
 /* Buttons                                                                                   */
 
@@ -785,7 +802,33 @@ input[type='range']:not(#seek):active::-webkit-slider-thumb { width: 2px; }
 .keys dt { color: var(--on-surface-variant); }
 .keys dd { margin: 0; }
 
-.dialog-actions { display: flex; justify-content: flex-end; padding-block-start: 12px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding-block-start: 12px; }
+.settings .btn.text { color: var(--primary); }
+.row > .btn { flex: none; }
+
+/* update window */
+.update form { gap: 8px; }
+.update-hero {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  margin-block-end: 8px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  border-radius: 38% 62% 41% 59% / 57% 39% 61% 43%;
+}
+.update-hero .icon { width: 36px; height: 36px; }
+.update h2 { margin: 0; }
+.update #update-notes-title { margin-block-start: 12px; }
+.update-notes { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 14px; user-select: text; }
+.update-notes li::marker { color: var(--primary); }
+.update-progress { display: grid; gap: 6px; margin-block-start: 12px; font-size: 13px; font-weight: 600; color: var(--on-surface-variant); }
+.update-progress[hidden] { display: none; }
+.update-bar { height: 8px; border-radius: var(--r-full); background: var(--secondary-container); overflow: hidden; }
+.update-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 200ms linear; }
+.update-hint { margin-block-start: 4px; }
+.update-hint.error { color: var(--error); }
 
 /* ---------------------------------------------------------------------------------------- */
 /* Snackbar                                                                                  */

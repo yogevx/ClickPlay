@@ -1,16 +1,16 @@
 {
   "name": "clickplay",
   "productName": "ClickPlay",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A media player you drive with a presentation clicker: every track pauses when it ends, one click plays the next.",
   "main": "src/main.js",
   "author": "YH Mobile",
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-only",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/cue.test.js && node test/e2e.mjs",
-    "test:unit": "node --test test/cue.test.js",
+    "test": "node --test test/cue.test.js test/updates.test.js && node test/e2e.mjs",
+    "test:unit": "node --test test/cue.test.js test/updates.test.js",
     "test:e2e": "node test/e2e.mjs",
     "media": "sh scripts/make-test-media.sh",
     "dist:win": "electron-builder --win --x64 --publish never",
@@ -65,5 +65,10 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.65.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yogevx/ClickPlay.git"
+  },
+  "homepage": "https://github.com/yogevx/ClickPlay"
 }

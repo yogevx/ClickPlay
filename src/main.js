@@ -1,11 +1,13 @@
 // ClickPlay main process: the window, file pickers and folder scanning, the background clicker,
 // and keeping the display awake while a playlist is loaded.
 const {
-  app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, powerSaveBlocker, shell,
+  app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeTheme, net, powerSaveBlocker, shell,
 } = require('electron');
+const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const updates = require('./updates');
 
 const isMac = process.platform === 'darwin';
 
@@ -19,6 +21,10 @@ const ON_SURFACE = { light: '#1c1b22', dark: '#e5e1ec' };
 
 // Tests point this at a throwaway folder so they never touch the real playlist.
 if (process.env.CLICKPLAY_USER_DATA) app.setPath('userData', process.env.CLICKPLAY_USER_DATA);
+
+// Tests also point the update check at a local server and pretend to be an older version.
+const VERSION = process.env.CLICKPLAY_VERSION || app.getVersion();
+const UPDATE_URL = process.env.CLICKPLAY_UPDATE_URL || updates.LATEST;
 
 let win = null;
 let pendingPaths = argvPaths(process.argv);
@@ -207,6 +213,75 @@ ipcMain.on('settings', (_e, s) => {
   };
   unregisterBackground();
   if (win && !win.isFocused()) registerBackground();
+});
+
+// ---- updates ------------------------------------------------------------------------------
+
+/** installer: an installed copy (NSIS); portable: the single .exe; page: anything else (macOS, dev). */
+function installMode() {
+  if (process.env.PORTABLE_EXECUTABLE_FILE) return 'portable';
+  if (process.platform === 'win32' && app.isPackaged) return 'installer';
+  return 'page';
+}
+
+const httpFetch = (url, opts = {}) => net.fetch(url, {
+  ...opts,
+  headers: { 'User-Agent': `ClickPlay/${VERSION}`, ...(opts.headers || {}) },
+});
+
+const allowedUrl = (u) => /^https:\/\//.test(u) || (!!process.env.CLICKPLAY_UPDATE_URL && /^http:\/\/127\.0\.0\.1[:/]/.test(u));
+
+let latest = null;
+
+ipcMain.handle('app-info', () => ({ version: VERSION, mode: installMode() }));
+
+ipcMain.handle('update-check', async () => {
+  try {
+    latest = await updates.fetchLatest(httpFetch, UPDATE_URL);
+  } catch (e) {
+    return { ok: false, error: e.message || String(e) };
+  }
+  return {
+    ok: true,
+    current: VERSION,
+    mode: installMode(),
+    available: !!latest && updates.newer(latest.version, VERSION),
+    release: latest && { version: latest.version, notes: latest.notes },
+  };
+});
+
+ipcMain.handle('update-install', async () => {
+  if (!latest) return { ok: false, error: 'Check for updates first.' };
+  const mode = installMode();
+  const asset = mode === 'page' ? null : updates.pickAsset(latest.assets, mode);
+  if (!asset) {
+    if (allowedUrl(latest.htmlUrl)) shell.openExternal(latest.htmlUrl);
+    return { ok: true, action: 'page' };
+  }
+  if (!allowedUrl(asset.url)) return { ok: false, error: 'Unexpected download address.' };
+
+  const dir = mode === 'portable' ? app.getPath('downloads') : path.join(app.getPath('temp'), 'ClickPlay-update');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, path.basename(asset.name));
+  try {
+    await updates.download(httpFetch, asset.url, file, {
+      digest: asset.digest,
+      size: asset.size,
+      onProgress: (f) => win && win.webContents.send('update-progress', f),
+    });
+  } catch (e) {
+    fs.rmSync(file, { force: true });
+    return { ok: false, error: e.message || String(e) };
+  }
+
+  if (mode === 'portable') {
+    shell.showItemInFolder(file);
+    return { ok: true, action: 'saved', file };
+  }
+  // Start the installer on its own and step aside so it can replace this copy.
+  spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
+  setTimeout(() => app.quit(), 400);
+  return { ok: true, action: 'installing' };
 });
 
 ipcMain.on('keep-awake', (_e, on) => {

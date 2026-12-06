@@ -34,6 +34,10 @@
     volume: 1,
     muted: false,
     clickerKeys: { go: 'PageDown', back: 'PageUp' },
+    autoUpdateCheck: true,
+    lastUpdateCheck: 0,
+    skippedVersion: null,
+    latestSeen: null, // { version, notes } from the last check that found an update
   };
 
   function readJSON(key) {
@@ -570,7 +574,7 @@
   }
 
   window.addEventListener('keydown', (e) => {
-    if ($('settings').open) return;
+    if (document.querySelector('dialog[open]')) return;
     const k = e.key;
     if (e.ctrlKey || e.metaKey) {
       if (k.toLowerCase() === 'o') {
@@ -800,6 +804,7 @@
   function syncSettingsForm() {
     $('set-autopause').checked = settings.autoPause;
     $('set-background').checked = settings.backgroundClicker;
+    $('set-autoupdate').checked = settings.autoUpdateCheck;
     for (const r of document.querySelectorAll('input[name="fade"]')) r.checked = Number(r.value) === settings.fadeMs;
     for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === settings.theme;
     const { go, back } = settings.clickerKeys;
@@ -821,6 +826,8 @@
       cue.setAutoPause(t.checked);
     } else if (t.id === 'set-background') {
       settings.backgroundClicker = t.checked;
+    } else if (t.id === 'set-autoupdate') {
+      settings.autoUpdateCheck = t.checked;
     } else if (t.name === 'fade') {
       settings.fadeMs = Number(t.value);
     } else if (t.name === 'theme') {
@@ -828,6 +835,150 @@
     }
     saveSettings();
   });
+
+  // ---- updates (like ShizuTalk: GitHub's latest release, at most once a day on its own) ----
+
+  const DAY = 24 * 3600 * 1000;
+  const updateBtn = $('check-update');
+  const udlg = $('update-dialog');
+  let appInfo = { version: '', mode: 'page' };
+  let pending = null; // the release on offer: { version, notes }
+  let installing = false;
+
+  function newer(remote, local) {
+    const parts = (v) => String(v).replace(/^v/i, '').split('-')[0].split('.').map((n) => parseInt(n, 10) || 0);
+    const a = parts(remote);
+    const b = parts(local);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+    }
+    return false;
+  }
+
+  function markUpdate(release) {
+    pending = release;
+    updateBtn.classList.toggle('has-update', !!release);
+    const label = release ? `ClickPlay ${release.version} is available` : 'Check for updates';
+    updateBtn.title = label;
+    updateBtn.setAttribute('aria-label', label);
+  }
+
+  async function checkForUpdates({ manual }) {
+    if (!api || updateBtn.classList.contains('checking')) return;
+    if (manual) updateBtn.classList.add('checking');
+    const r = await api.checkUpdate();
+    updateBtn.classList.remove('checking');
+    if (!r.ok) {
+      if (manual) snackbar(`Couldn't check for updates: ${r.error}`);
+      return;
+    }
+    settings.lastUpdateCheck = Date.now();
+    settings.latestSeen = r.available ? r.release : null;
+    saveSettings();
+    if (r.available && (manual || r.release.version !== settings.skippedVersion)) {
+      markUpdate(r.release);
+      if (manual) openUpdateDialog();
+      else snackbar(`ClickPlay ${r.release.version} is available.`, "What's new", openUpdateDialog);
+    } else {
+      markUpdate(null);
+      if (manual) snackbar(`You have the latest version (${r.current}).`);
+    }
+  }
+
+  const GO_LABEL = { installer: 'Download and install', portable: 'Download', page: 'Open the download page' };
+  const HINT = {
+    installer: 'ClickPlay closes and the installer opens. Your playlist and settings are kept.',
+    portable: 'The new ClickPlay is saved in your Downloads folder. Open it instead of this one.',
+    page: 'Opens the release page on GitHub.',
+  };
+
+  function setUpdateBusy(busy) {
+    installing = busy;
+    $('update-go').disabled = busy;
+    $('update-later').disabled = busy;
+  }
+
+  function openUpdateDialog() {
+    if (!pending) return;
+    $('update-title').textContent = `ClickPlay ${pending.version} is out`;
+    $('update-sub').textContent = `You have ${appInfo.version}.`;
+    const list = $('update-notes');
+    list.replaceChildren(...(pending.notes || []).map((n) => {
+      const li = document.createElement('li');
+      li.dir = 'auto';
+      li.textContent = n;
+      return li;
+    }));
+    $('update-notes-title').hidden = !list.children.length;
+    $('update-go').textContent = GO_LABEL[appInfo.mode] || GO_LABEL.page;
+    const hint = $('update-hint');
+    hint.classList.remove('error');
+    hint.textContent = HINT[appInfo.mode] || HINT.page;
+    $('update-progress').hidden = true;
+    setUpdateBusy(false);
+    if (!udlg.open) udlg.showModal();
+  }
+
+  $('update-go').addEventListener('click', async () => {
+    setUpdateBusy(true);
+    if (appInfo.mode !== 'page') {
+      $('update-progress').hidden = false;
+      $('update-bar').style.width = '0%';
+      $('update-progress-text').textContent = 'Downloading';
+    }
+    const r = await api.installUpdate();
+    if (!r.ok) {
+      setUpdateBusy(false);
+      $('update-progress').hidden = true;
+      const hint = $('update-hint');
+      hint.textContent = r.error;
+      hint.classList.add('error');
+      return;
+    }
+    if (r.action === 'installing') {
+      $('update-progress-text').textContent = 'Opening the installer';
+      return; // the app closes
+    }
+    setUpdateBusy(false);
+    udlg.close('done');
+    if (r.action === 'saved') snackbar('Saved in Downloads. Close ClickPlay and open the new one.');
+  });
+
+  if (api) api.onUpdateProgress((f) => {
+    $('update-bar').style.width = `${Math.round(f * 100)}%`;
+    $('update-progress-text').textContent = `Downloading ${Math.round(f * 100)}%`;
+  });
+
+  udlg.addEventListener('cancel', (e) => { if (installing) e.preventDefault(); });
+  udlg.addEventListener('close', () => {
+    // "Not now" stops the reminders for this version; a manual check still offers it.
+    if (udlg.returnValue === 'later' && pending) {
+      settings.skippedVersion = pending.version;
+      saveSettings();
+      markUpdate(null);
+    }
+    udlg.returnValue = '';
+  });
+
+  updateBtn.addEventListener('click', () => {
+    if (pending) openUpdateDialog();
+    else checkForUpdates({ manual: true });
+  });
+  $('settings-check-update').addEventListener('click', () => {
+    dlg.close();
+    checkForUpdates({ manual: true });
+  });
+
+  async function startUpdates() {
+    if (!api) return;
+    appInfo = await api.appInfo();
+    $('app-version').textContent = appInfo.version;
+    const seen = settings.latestSeen;
+    if (seen && newer(seen.version, appInfo.version) && seen.version !== settings.skippedVersion) markUpdate(seen);
+    if (settings.autoUpdateCheck && Date.now() - (settings.lastUpdateCheck || 0) > DAY) {
+      setTimeout(() => checkForUpdates({ manual: false }), 3000);
+    }
+  }
 
   // ---- persistence ------------------------------------------------------------------------
 
@@ -876,6 +1027,7 @@
       api.onOpenPaths(async (paths) => addItems(await api.expandPaths(paths)));
     }
     probeDurations();
+    startUpdates();
   }
 
   init();

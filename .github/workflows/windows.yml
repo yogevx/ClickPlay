@@ -1,6 +1,7 @@
 # Tests ClickPlay on a real Windows machine and builds the installer and the portable .exe.
 # Run it from the Actions tab (or `gh workflow run windows.yml`), or push a v* tag to also
-# publish a GitHub release with both files.
+# publish a GitHub release with both files. Release notes come from release-notes/<tag>.md, and
+# the SHA-256 of each file is added under "Verify the download", which the app's updater skips.
 name: Windows build
 
 on:
@@ -59,4 +60,14 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.exe --title "ClickPlay ${GITHUB_REF_NAME#v}" --generate-notes
+        run: |
+          notes="release-notes/$GITHUB_REF_NAME.md"
+          {
+            if [ -f "$notes" ]; then cat "$notes"; fi
+            echo
+            echo "### Verify the download"
+            for f in dist/*.exe; do
+              echo "- \`$(basename "$f")\` SHA-256: \`$(sha256sum "$f" | cut -d' ' -f1)\`"
+            done
+          } > release-body.md
+          gh release create "$GITHUB_REF_NAME" dist/*.exe --title "ClickPlay ${GITHUB_REF_NAME#v}" --notes-file release-body.md

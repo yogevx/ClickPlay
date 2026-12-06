@@ -5,6 +5,7 @@ import { _electron as electron } from 'playwright-core';
 import electronPath from 'electron';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,8 +19,20 @@ if (!fs.existsSync(path.join(mediaDir, 'show'))) {
   process.exit(1);
 }
 
+// A stand-in for GitHub's "latest release" API, so the update check never leaves this machine.
+let release = null; // null answers 404, like a repository with no releases
+const github = http.createServer((req, res) => {
+  res.writeHead(release ? 200 : 404, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(release || { message: 'Not Found' }));
+});
+await new Promise((r) => github.listen(0, '127.0.0.1', r));
+
 const userData = fs.mkdtempSync(path.join(os.tmpdir(), 'clickplay-e2e-'));
-const env = { ...process.env, CLICKPLAY_USER_DATA: userData };
+const env = {
+  ...process.env,
+  CLICKPLAY_USER_DATA: userData,
+  CLICKPLAY_UPDATE_URL: `http://127.0.0.1:${github.address().port}/repos/yogevx/ClickPlay/releases/latest`,
+};
 delete env.ELECTRON_RUN_AS_NODE;
 
 const launch = (args = []) => electron.launch({ executablePath: electronPath, args: [root, ...args], env });
@@ -190,7 +203,7 @@ async function run() {
   await page.locator('#set-theme label', { hasText: 'Dark' }).click();
   await sleep(400);
   await page.screenshot({ path: path.join(shots, '5-settings-dark.png') });
-  await page.locator('.dialog-actions .btn').click();
+  await page.locator('#settings .dialog-actions .btn').click();
   await press(page, 'PageDown');
   await sleep(600);
   await page.screenshot({ path: path.join(shots, '6-playing-dark.png') });
@@ -215,12 +228,39 @@ async function run() {
   await page.locator('#clear').click();
   await page.locator('#open-settings').click();
   await page.locator('#set-theme label', { hasText: 'Light' }).click();
-  await page.locator('.dialog-actions .btn').click();
+  await page.locator('#settings .dialog-actions .btn').click();
   await sleep(500);
   await page.screenshot({ path: path.join(shots, '7-empty.png') });
   ok('clearing the list shows the empty state');
 
+  // The update button, against the stand-in GitHub.
+  release = {
+    tag_name: 'v9.9.9',
+    html_url: 'https://github.com/yogevx/ClickPlay/releases/tag/v9.9.9',
+    body: "### What's new\n- A **faster** start.\n- Bigger buttons.\n\n### Verify the download\n- SHA-256: `" + 'a'.repeat(64) + '`',
+    assets: [],
+  };
+  await page.locator('#check-update').click();
+  await waitFor(page, () => !!document.querySelector('#update-dialog[open]'));
+  assert.equal(await page.locator('#update-title').textContent(), 'ClickPlay 9.9.9 is out');
+  assert.deepEqual(await page.locator('#update-notes li').allTextContents(), ['A faster start.', 'Bigger buttons.']);
+  await sleep(500);
+  await page.screenshot({ path: path.join(shots, '8-update.png') });
+  ok('the update button finds a newer release and shows what is new');
+
+  await page.locator('#update-later').click();
+  await waitFor(page, () => !document.querySelector('#update-dialog[open]')
+    && JSON.parse(localStorage.getItem('clickplay.settings')).skippedVersion === '9.9.9');
+  assert.equal(await page.locator('#check-update.has-update').count(), 0);
+  ok('"Not now" stops reminders for that version');
+
+  release = { tag_name: 'v1.1.0', assets: [] };
+  await page.locator('#check-update').click();
+  await waitFor(page, () => document.getElementById('snackbar-text').textContent.includes('latest version'));
+  ok('with nothing newer out, it says you have the latest version');
+
   await app.close();
+  github.close();
   fs.rmSync(userData, { recursive: true, force: true });
   console.log(`\nAll ${step} checks passed. Screenshots in test/output/`);
 }

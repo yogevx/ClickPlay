@@ -26,6 +26,8 @@
               aria-label="Start over from track 1" title="Start over from track 1"></button>
       <button class="icon-btn" id="clear" type="button" data-icon="clearAll"
               aria-label="Clear the list" title="Clear the list"></button>
+      <button class="icon-btn" id="check-update" type="button" data-icon="update"
+              aria-label="Check for updates" title="Check for updates"></button>
       <button class="icon-btn" id="open-settings" type="button" data-icon="settings"
               aria-label="Settings" title="Settings"></button>
     </div>
@@ -147,6 +149,23 @@
         </div>
       </fieldset>
 
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title">Check for updates automatically</span>
+          <span class="row-sub">Once a day, ClickPlay asks GitHub whether a new version is out. It only shows
+            a dot on the update button, so it never interrupts a show.</span>
+        </span>
+        <input type="checkbox" role="switch" class="switch" id="set-autoupdate">
+      </label>
+
+      <div class="row">
+        <span class="row-text">
+          <span class="row-title">ClickPlay <span id="app-version"></span></span>
+          <span class="row-sub">Free and open source, from github.com/yogevx/ClickPlay</span>
+        </span>
+        <button class="btn tonal" type="button" id="settings-check-update">Check for updates</button>
+      </div>
+
       <div class="keys">
         <p class="row-title">Keys</p>
         <dl>
@@ -159,6 +178,25 @@
 
       <div class="dialog-actions">
         <button class="btn filled" value="close">Done</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="settings update" id="update-dialog" aria-labelledby="update-title">
+    <form method="dialog">
+      <div class="update-hero" aria-hidden="true" data-icon="download"></div>
+      <h2 id="update-title">ClickPlay is out</h2>
+      <p class="row-sub" id="update-sub"></p>
+      <p class="row-title" id="update-notes-title">What's new</p>
+      <ul class="update-notes" id="update-notes"></ul>
+      <div class="update-progress" id="update-progress" hidden>
+        <div class="update-bar"><i id="update-bar"></i></div>
+        <span id="update-progress-text">Downloading</span>
+      </div>
+      <p class="row-sub update-hint" id="update-hint"></p>
+      <div class="dialog-actions">
+        <button class="btn text" value="later" id="update-later">Not now</button>
+        <button class="btn filled" type="button" id="update-go">Download and install</button>
       </div>
     </form>
   </dialog>
