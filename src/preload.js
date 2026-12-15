@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('clickplay', {
   pickFolder: () => ipcRenderer.invoke('pick-folder'),
   expandPaths: (paths) => ipcRenderer.invoke('expand-paths', paths),
   pathsExist: (paths) => ipcRenderer.invoke('paths-exist', paths),
+  pictureFor: (path) => ipcRenderer.invoke('picture-for', path),
   initialPaths: () => ipcRenderer.invoke('initial-paths'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   setSettings: (settings) => ipcRenderer.send('settings', settings),

@@ -8,6 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const updates = require('./updates');
+const pictures = require('./pictures');
 
 const isMac = process.platform === 'darwin';
 
@@ -194,6 +195,12 @@ ipcMain.handle('pick-folder', async () => {
 ipcMain.handle('expand-paths', (_e, paths) => expand(Array.isArray(paths) ? paths : []));
 
 ipcMain.handle('paths-exist', (_e, paths) => (Array.isArray(paths) ? paths : []).map((p) => fs.existsSync(p)));
+
+// Song.jpg next to Song.mp3. Looked up each time a track is cued, so a picture added later shows.
+ipcMain.handle('picture-for', async (_e, mediaPath) => {
+  const pic = await pictures.pictureFor(mediaPath);
+  return pic ? `${pathToFileURL(pic.path).href}?v=${Math.round(pic.mtimeMs)}` : null;
+});
 
 ipcMain.handle('initial-paths', async () => {
   const items = await expand(pendingPaths);

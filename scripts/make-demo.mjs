@@ -21,6 +21,39 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const W = 1280;
 const H = 800;
 
+// Two tracks have a picture with their name. For the demo they are slides with text rather than
+// the plain test gradients (npm run media puts those back).
+const FONT = "font-family: 'Segoe UI', -apple-system, system-ui, sans-serif";
+const slides = [
+  {
+    file: path.join(media, 'show', '01 Opening song.jpg'), w: 1280, h: 720, type: 'jpg',
+    html: `<body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;color:#fff;${FONT};
+      background:radial-gradient(circle at 78% 18%,#ff8a65cc,transparent 45%),linear-gradient(135deg,#5f43d8,#3a1aa8 62%,#9a4058)">
+      <div style="font-size:132px;font-weight:800;letter-spacing:-3px">Welcome</div>
+      <div style="font-size:42px;font-weight:500;opacity:.88;margin-top:8px">The show starts now</div></body>`,
+  },
+  {
+    file: path.join(media, 'show', '04 שיר בעברית.PNG'), w: 720, h: 1280, type: 'png',
+    html: `<body dir="rtl" style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;color:#fff;${FONT};
+      background:radial-gradient(circle at 20% 85%,#95d5b2aa,transparent 50%),linear-gradient(170deg,#081c15,#1b4332 55%,#2d6a4f)">
+      <div style="font-size:104px;font-weight:800">שיר בעברית</div>
+      <div style="font-size:40px;font-weight:500;opacity:.85;margin-top:10px">ברוכים הבאים</div></body>`,
+  },
+];
+const maker = await electron.launch({ executablePath: electronPath, args: [root], env });
+for (const slide of slides) {
+  const b64 = await maker.evaluate(async ({ BrowserWindow }, s) => {
+    const w = new BrowserWindow({ show: false, width: s.w, height: s.h, useContentSize: true, webPreferences: { offscreen: true } });
+    await w.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(s.html)}`);
+    await new Promise((r) => setTimeout(r, 400));
+    const img = (await w.webContents.capturePage()).resize({ width: s.w, height: s.h });
+    w.destroy();
+    return (s.type === 'jpg' ? img.toJPEG(92) : img.toPNG()).toString('base64');
+  }, slide);
+  fs.writeFileSync(slide.file, Buffer.from(b64, 'base64'));
+}
+await maker.close();
+
 const app = await electron.launch({
   executablePath: electronPath,
   args: [root, path.join(media, 'show'), path.join(media, 'extra', 'Encore.ogg')],

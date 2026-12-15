@@ -59,6 +59,15 @@ const waitState = (page, s, name) => waitFor(page, ([s, name]) => {
 }, [s, name]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const press = async (page, key) => { await page.keyboard.press(key); await sleep(320); };
+const picture = (page) => page.evaluate(() => {
+  const img = document.getElementById('picture');
+  return {
+    on: document.getElementById('stage-media').dataset.picture,
+    file: decodeURIComponent(img.src.split('/').pop().split('?')[0]),
+    width: img.naturalWidth,
+  };
+});
+const waitPicture = (page, on) => waitFor(page, (on) => document.getElementById('stage-media').dataset.picture === on, on);
 
 async function run() {
   console.log('ClickPlay end-to-end');
@@ -76,6 +85,12 @@ async function run() {
   assert.equal(s.state, 'ready');
   assert.equal(s.loaded, '01 Opening song');
   ok('a folder and two files load as 7 tracks, in name order, with track 1 cued');
+
+  await waitPicture(page, 'on');
+  let pic = await picture(page);
+  assert.equal(pic.file, '01 Opening song.jpg');
+  assert.equal(pic.width, 1280);
+  ok('a picture with the same name (01 Opening song.jpg) fills the view; other pictures are not tracks');
   await page.screenshot({ path: path.join(shots, '1-ready.png') });
 
   // Click 1: play.
@@ -84,6 +99,7 @@ async function run() {
   s = await state(page);
   assert.equal(s.state, 'playing');
   assert.ok(!s.paused && s.time > 0.5, `playing, time ${s.time}`);
+  assert.equal((await picture(page)).on, 'on', 'the picture stays while the song plays');
   ok('Page Down starts the cued song');
   await page.screenshot({ path: path.join(shots, '2-playing.png') });
 
@@ -115,6 +131,8 @@ async function run() {
   assert.equal(s.state, 'ready');
   assert.ok(s.paused && s.time === 0, 'next track waits at 0:00');
   ok('when the song finishes, the player pauses with the next song cued');
+  await waitPicture(page, 'off');
+  ok('a track without a picture of its own shows the usual shape');
 
   await press(page, 'ArrowDown');
   s = await state(page);
@@ -133,6 +151,8 @@ async function run() {
   // Click a track in the list to cue it, then play the video.
   await page.locator('.track', { hasText: '03 Intro video' }).locator('.track-main').click();
   await waitState(page, 'ready', '03 Intro video');
+  await waitPicture(page, 'on');
+  assert.equal((await picture(page)).file, '03 Intro video.png');
   await page.locator('#go').focus(); // a focused button must not eat the clicker's Space
   await press(page, ' ');
   await sleep(700);
@@ -144,11 +164,17 @@ async function run() {
   }));
   assert.equal(video.kind, 'video');
   assert.equal(video.w, 1280);
+  await waitPicture(page, 'off');
   ok('a clicked track is cued; Space plays it; the video shows in the window');
+  ok('a video shows its picture while it is cued, and the video itself once it plays');
   await page.screenshot({ path: path.join(shots, '4-video.png') });
 
   // A double-fired click (two presses within 100 ms) counts once.
   await waitState(page, 'ready', '04 שיר בעברית');
+  await waitPicture(page, 'on');
+  pic = await picture(page);
+  assert.deepEqual([pic.file, pic.width], ['04 שיר בעברית.PNG', 720]);
+  ok('a Hebrew name and an upper-case .PNG still match their track');
   await page.keyboard.press('PageDown');
   await sleep(60);
   await page.keyboard.press('PageDown');
@@ -348,6 +374,22 @@ async function run() {
   k = await key();
   assert.deepEqual([k.item, k.engine, k.text], [-5, -5, '5 steps down']);
   ok('each track keeps its own key: the next one starts at its own, and the list shows Key -5');
+
+  // A picture put in the folder after the track was added shows the next time the track is cued.
+  const later = path.join(mediaDir, 'extra', 'Encore.jpg');
+  fs.copyFileSync(path.join(mediaDir, 'show', '01 Opening song.jpg'), later);
+  try {
+    assert.equal((await picture(page)).on, 'off');
+    await page.locator('.track', { hasText: 'Encore' }).locator('.track-main').click();
+    await waitState(page, 'ready', 'Encore');
+    await waitPicture(page, 'on');
+    assert.equal((await picture(page)).file, 'Encore.jpg');
+  } finally {
+    fs.rmSync(later, { force: true });
+  }
+  ok('a picture added to the folder later shows when its track is cued');
+  await page.locator('.track', { hasText: 'A440' }).locator('.track-main').click();
+  await waitState(page, 'ready', 'A440');
 
   await sleep(500);
   await app.close();

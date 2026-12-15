@@ -295,6 +295,22 @@ kbd {
   transition: opacity 300ms var(--effects), scale var(--spring-default-ms) var(--spring-default);
 }
 .stage-media[data-kind='video'] .art { opacity: 0; scale: 0.8; }
+
+/* A picture with the track's name (Song.jpg next to Song.mp3) fills the view, like a video. */
+.picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 250ms var(--effects);
+}
+.stage-media[data-picture='on'] { background: #000; }
+.stage-media[data-picture='on'] .picture { opacity: 1; }
+.stage-media[data-picture='on'] .art { opacity: 0; scale: 0.8; }
 .art-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .art-shape path {
   fill: var(--primary-container);
@@ -322,8 +338,8 @@ kbd {
   opacity: 0;
   transition: opacity 200ms var(--effects), border-radius var(--spring-fast-ms) var(--spring-fast);
 }
-.stage-media[data-kind='video']:hover .fs-btn, .fs-btn:focus-visible, .stage-media:fullscreen .fs-btn { opacity: 1; }
-.stage-media[data-kind='video']:fullscreen:not(:hover) .fs-btn { opacity: 0; }
+.stage-media:is([data-kind='video'], [data-picture='on']):hover .fs-btn, .fs-btn:focus-visible, .stage-media:fullscreen .fs-btn { opacity: 1; }
+.stage-media:is([data-kind='video'], [data-picture='on']):fullscreen:not(:hover) .fs-btn { opacity: 0; }
 
 .stage-toast {
   position: absolute;

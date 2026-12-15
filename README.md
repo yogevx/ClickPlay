@@ -8,6 +8,7 @@
 
 Each track pauses when it ends, and one click plays the next. A click while a track plays pauses it,
 and the next click carries on from the same spot. Need a song lower or higher? Change its key live.
+Put a picture next to a song and it fills the screen while the song plays.
 
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-5F43D8)](LICENSE)
 [![Windows 10 and 11](https://img.shields.io/badge/Windows-10%20and%2011-5F43D8)](#requirements)
@@ -15,7 +16,7 @@ and the next click carries on from the same spot. Need a song lower or higher? C
 [![Any clicker](https://img.shields.io/badge/clicker-any%20that%20sends%20Page%20Down-5F43D8)](#the-clicker)
 [![No account](https://img.shields.io/badge/account-not%20needed-9A4058)](#privacy)
 
-<img src="docs/demo.gif" width="800" alt="ClickPlay: a click plays a song, a click pauses it, the song ends and waits, one click plays the next and its key goes up 2 steps, then a video and the dark theme" />
+<img src="docs/demo.gif" width="800" alt="ClickPlay: a song with its Welcome picture plays and pauses, it ends and waits, one click plays the next and its key goes up 2 steps, then a video that shows its picture until it starts, and the dark theme" />
 
 </div>
 
@@ -35,6 +36,9 @@ need a mouse. ClickPlay is built for the person holding the clicker:
 - **Change the key live.** Like a karaoke key controller: up to 5 steps down or up, while the song
   plays, and it keeps its speed. Each song remembers its own key, so a singer's songs are ready
   before the show.
+- **Pictures on the screen.** Put `Song.jpg` next to `Song.mp3` and the picture fills the player
+  while the song plays, or the whole screen with **F**, for a projector. A video shows its picture
+  until it starts.
 - **Audio and video in one list.** Add files or whole folders, or drop them on the window. Videos
   play in the window, or fullscreen with **F**.
 - **Made for the moment.** The screen doesn't sleep while a playlist is loaded, the playlist is
@@ -44,10 +48,10 @@ need a mouse. ClickPlay is built for the person holding the clicker:
 ## Screenshots
 
 <div align="center">
-<img src="docs/screens/playing-light.png" width="400" alt="A song playing, with the wavy progress bar and the next track marked Up next" />&nbsp;
+<img src="docs/screens/playing-light.png" width="400" alt="A song playing with its picture, Opening song.jpg, filling the view" />&nbsp;
 <img src="docs/screens/video-light.png" width="400" alt="A video playing in the window" />
 <br/><br/>
-<img src="docs/screens/playing-dark.png" width="400" alt="Dark theme, with this song 2 steps down" />&nbsp;
+<img src="docs/screens/playing-dark.png" width="400" alt="Dark theme: a song with its own tall picture, 2 steps down" />&nbsp;
 <img src="docs/screens/settings-dark.png" width="400" alt="Settings" />
 </div>
 
@@ -108,6 +112,26 @@ plays, and the song keeps its speed.
 - At the original key the sound isn't processed at all. 1 to 3 steps sound natural; at 4 or 5,
   voices start to sound noticeably higher or deeper, as with any key controller.
 
+### Pictures
+
+A picture with the same name as a track, in the same folder, is shown in the player:
+
+```
+Show/
+  01 Welcome.mp3
+  01 Welcome.jpg        shown while 01 Welcome.mp3 is cued and plays
+  02 First dance.mp3    no picture: the usual shape
+  03 Slideshow.mp4
+  03 Slideshow.png      shown until the video starts
+```
+
+- The picture fills the player on black, at its own shape, whether wide or tall. Press **F** for
+  fullscreen, for a projector or a second screen.
+- A video shows its picture while it waits to start, instead of a black or random first frame, and
+  then the video itself.
+- Only an exact name match counts; upper or lower case doesn't matter. JPG, PNG, WebP, AVIF, GIF
+  and BMP work, and a picture added to the folder later shows the next time its track is cued.
+
 ## Requirements
 
 | | |
@@ -137,6 +161,7 @@ update.
 |---|---|
 | Audio | MP3, M4A / AAC, WAV, FLAC, OGG, Opus, WebM audio |
 | Video | MP4, M4V, MOV, MKV and WebM with H.264, H.265, VP9 or AV1 |
+| Pictures | JPG, PNG, WebP, AVIF, GIF, BMP, named like their track (see [Pictures](#pictures)) |
 | Not supported | AVI, WMV |
 
 A file that can't play is marked **Can't play** and the next track is cued instead, so the show
@@ -152,12 +177,12 @@ goes on.
 
 ## Status
 
-Version 1.2 adds the key control. Every build is tested end to end on Windows and macOS: the
-tests launch the real app, play real audio and video, press the clicker's keys, and listen to the
-app's own output to check that a 440 Hz tone comes out at 587 Hz 5 steps up and 330 Hz 5 steps
-down, at the same speed. If your
-clicker doesn't work with ClickPlay, please open an issue with its model and the key ClickPlay
-shows at the bottom of the player.
+Version 1.3 shows a picture with a track's name in the player. Every build is tested end to end on
+Windows and macOS: the tests launch the real app, play real audio and video, press the clicker's
+keys, check which picture is on screen, and listen to the app's own output to check that a 440 Hz
+tone comes out at 587 Hz 5 steps up and 330 Hz 5 steps down, at the same speed. If your clicker
+doesn't work with ClickPlay, please open an issue with its model and the key ClickPlay shows at
+the bottom of the player.
 
 ## Building
 

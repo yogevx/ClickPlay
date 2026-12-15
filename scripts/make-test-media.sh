@@ -18,6 +18,15 @@ ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=30:duration=3
 tone 3 330 "$out/show/04 שיר בעברית.flac"
 tone 2 880 "$out/show/05 Closing.wav"
 
+# Pictures with a track's name, which the player shows: a JPG, a PNG poster for the video, and a
+# tall picture with an upper-case extension and a Hebrew name.
+picture() { # source file
+  ffmpeg -loglevel error -y -f lavfi -i "$1" -frames:v 1 "$2"
+}
+picture "gradients=s=1280x720:c0=0x5f43d8:c1=0xff8a65:c2=0xffd9df:n=3:seed=7" "$out/show/01 Opening song.jpg"
+picture "mandelbrot=s=1280x720" "$out/show/03 Intro video.png"
+picture "gradients=s=720x1280:c0=0x1b4332:c1=0x95d5b2:n=2:seed=3" "$out/show/04 שיר בעברית.PNG"
+
 tone 2 500 "$out/extra/Encore.ogg"
 printf 'this is not audio' > "$out/extra/Broken file.mp3"
 

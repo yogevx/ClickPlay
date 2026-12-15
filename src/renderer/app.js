@@ -183,6 +183,7 @@
       this.apply();
       pitch.tune(item.kind);
       pitch.set(item.key || 0, true);
+      lookUpPicture(item);
       if (el.dataset.id === item.id && el.getAttribute('src')) {
         el.currentTime = 0;
       } else {
@@ -298,6 +299,51 @@
   }
   const SHAPE_PATHS = Object.fromEntries(Object.entries(SHAPES).map(([s, v]) => [s, shapePath(v)]));
 
+  // ---- picture: Song.jpg next to Song.mp3 fills the view, like a video --------------------
+  // Looked up each time a track is cued, so a picture added to the folder later still shows.
+  // A video shows its picture while it is cued, until it plays.
+
+  const picture = $('picture');
+  let pictureShown = null; // the URL the <img> shows now
+  let pictureWanted = null;
+
+  function lookUpPicture(item) {
+    if (!api || !api.pictureFor) return;
+    api.pictureFor(item.path).then((url) => {
+      if ((item.image || null) === url) return;
+      item.image = url;
+      scheduleRender();
+    }, () => {});
+  }
+
+  // The next picture is decoded before it replaces the one on screen, so moving from one
+  // picture to the next never flashes the shape in between.
+  function wantPicture(url) {
+    if (url === pictureWanted) return;
+    pictureWanted = url;
+    if (!url || url === pictureShown) return;
+    const next = new Image();
+    next.src = url;
+    next.decode().then(() => {
+      if (pictureWanted !== url) return;
+      picture.src = url;
+      pictureShown = url;
+      scheduleRender();
+    }, () => {
+      for (const it of cue.items) if (it.image === url) it.image = null; // not a picture after all
+      if (pictureWanted === url) pictureWanted = null;
+      scheduleRender();
+    });
+  }
+
+  function renderPicture(item, s) {
+    const wanted = item && item.image && (item.kind !== 'video' || s === 'ready') ? item.image : null;
+    wantPicture(wanted);
+    const wasOn = stageMedia.dataset.picture === 'on';
+    const on = !!wanted && (pictureShown === wanted || (wasOn && !!pictureShown));
+    stageMedia.dataset.picture = on ? 'on' : 'off';
+  }
+
   let lastLoadedId = null;
   let renderQueued = false;
   function scheduleRender() {
@@ -317,6 +363,7 @@
 
     stageMedia.dataset.kind = item ? item.kind : 'none';
     stageMedia.dataset.state = s;
+    renderPicture(item, s);
     $('art-path').style.d = SHAPE_PATHS[s];
     $('art-icon').innerHTML = icon(item && item.kind === 'video' ? 'movie' : 'note');
 
@@ -690,7 +737,7 @@
 
   const GO_KEYS = new Set(['PageDown', 'ArrowRight', 'ArrowDown', ' ']);
   const BACK_KEYS = new Set(['PageUp', 'ArrowLeft', 'ArrowUp']);
-  let lastClick = 0;
+  let lastClick = -Infinity; // so a click right after launch is never taken for a double-fire
 
   function clicker(action, key) {
     const now = performance.now();
